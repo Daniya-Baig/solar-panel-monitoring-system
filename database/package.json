@@ -1,0 +1,15 @@
+{
+  "name": "solar-monitoring-database",
+  "version": "1.0.0",
+  "description": "Database schema and initialization scripts for Solar Panel Monitoring System",
+  "main": "init_db.js",
+  "type": "module",
+  "scripts": {
+    "init": "node init_db.js",
+    "simulate": "node simulator.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "sqlite3": "^5.1.7"
+  }
+}

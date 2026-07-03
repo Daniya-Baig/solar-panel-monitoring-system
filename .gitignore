@@ -1,0 +1,12 @@
+node_modules/
+node_bin/
+node.zip
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.DS_Store
+dist/
+.env
+.idea/
+.vscode/

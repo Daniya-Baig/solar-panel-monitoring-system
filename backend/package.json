@@ -1,0 +1,19 @@
+{
+  "name": "solar-monitoring-backend",
+  "version": "1.0.0",
+  "description": "API and WebSocket server for Solar Panel Monitoring System",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.3",
+    "sqlite3": "^5.1.7",
+    "ws": "^8.16.0"
+  }
+}
