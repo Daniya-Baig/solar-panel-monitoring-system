@@ -39,30 +39,26 @@ A real-time solar panel monitoring dashboard featuring **live telemetry**, **int
 
 ## ✨ Features
 
-### Dashboard
-- **Real-Time Panel Grid** — Visual 3×4 layout showing each panel's power output, temperature, and status (active/warning/fault/offline) with animated glow effects
-- **Aggregate Metric Cards** — Current total output (W), efficiency (%), daily yield (kWh), CO₂ offset (kg), active panels count, and alert count
-- **Live Power Chart** — Streaming line chart of total power generation and solar irradiance over time
-- **Panel Detail View** — Click any panel to see its individual power and temperature history
-- **Alert Console** — Scrolling list of active alerts with severity levels and timestamps
-- **System Information** — Overview of capacity, weather, simulated time, and connection status
+### Dashboard & Aesthetics
+- **Vibrant Dark Glassmorphism** — A premium design system using radial neon ambient glow effects, gradient metric bars, and smooth micro-animations.
+- **Real-Time Panel Grid** — Visual 3×4 topology showing live power, temperature, and status (active/warning/fault/offline) with dynamic glows.
+- **Aggregate Metric Cards** — Power output (W), system efficiency (%), daily yield (kWh), CO₂ offset (kg), active panels count, and active alerts count.
+- **Live Weather Integration** — Consumes real-world weather coordinates (San Francisco) via the **Open-Meteo API** to calculate ambient temperature and cloud cover factor dynamically.
+- **Present Season Tracker** — Calculates the real-world calendar season (e.g. Summer 🌻, Autumn 🍂) and showcases it on the dashboard.
+- **Live Power & Detail Charts** — Streaming line charts of total array output and detailed panel telemetry over time.
 
-### Simulation Controls
-- **Weather Modes** — Switch between Sunny ☀️, Cloudy ⛅, Rainy 🌧️, and Night 🌙 to see immediate impact on generation
-- **Fault Injection** — Trigger disconnects, inverter faults, or low efficiency on any panel
-- **Panel Restore** — Clear faults and return panels to active status
-- **Time-of-Day Cycle** — Automatic sine-wave solar irradiance from sunrise (6 AM) to sunset (6 PM)
+### Security & Authentication
+- **Secure JWT Gating** — All REST API endpoints and WebSocket channels are guarded with JSON Web Token verification.
+- **Credentials-Protected Portal** — Replaces unsecured access with a glassmorphic user authentication login screen.
+  - **Username:** `solar`
+  - **Password:** `solar@123`
 
-### Backend
-- **REST API** — 7 endpoints for panels, metrics, alerts, and simulation control
-- **WebSocket Streaming** — Real-time telemetry broadcast every 2 seconds
-- **SQLite with WAL** — Concurrent read/write support for simulator + server
+### Simulation Controls & Alerts
+- **Fault Injection Suite** — Inject panel disconnects, inverter faults, or low efficiency limits to test system resilience.
+- **Instant WebSockets & Alert Toasts** — When anomalies are detected or faults are injected, the WebSocket server broadcasts the telemetry instantly. A custom React toast-manager slides in glassmorphic alert cards in the bottom-right corner of the viewport.
 
-### Simulator
-- **Realistic Solar Model** — Irradiance follows a sine curve peaking at noon
-- **Temperature Modeling** — Cell temperature based on NOCT (Nominal Operating Cell Temperature) model
-- **Thermal Efficiency Loss** — -0.4% power per °C above 25°C (industry standard)
-- **Random Anomalies** — Automatic overheat detection and alert generation
+### Mobile Optimization
+- **Responsive Layout** — Adapts seamlessly from desktop to tablet and mobile screens (down to 360px) with custom collapsing metrics and grid structures.
 
 ---
 
@@ -149,27 +145,29 @@ solar-panel-monitoring-system/
 
 ## 🔌 API Reference
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/panels` | All panels with latest telemetry |
-| `GET` | `/api/panels/:id/history?limit=60` | Historical telemetry for one panel |
-| `GET` | `/api/metrics/summary` | Aggregate dashboard metrics |
-| `GET` | `/api/metrics/historical?limit=60` | Total power history for charts |
-| `GET` | `/api/alerts?resolved=0` | Active/resolved alerts |
-| `POST` | `/api/simulation/weather` | Set weather: `{ "weather": "sunny" }` |
-| `POST` | `/api/simulation/fault` | Trigger fault: `{ "panelId": 1, "faultType": "offline" }` |
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| `POST` | `/api/auth/login` | Login with username/password | No |
+| `GET` | `/api/auth/verify` | Verify current JWT token session | Yes |
+| `GET` | `/api/panels` | All panels with latest telemetry | Yes |
+| `GET` | `/api/panels/:id/history?limit=60` | Historical telemetry for one panel | Yes |
+| `GET` | `/api/metrics/summary` | Aggregate dashboard metrics | Yes |
+| `GET` | `/api/metrics/historical?limit=60` | Total power history for charts | Yes |
+| `GET` | `/api/alerts?resolved=0` | Active/resolved alerts | Yes |
+| `POST` | `/api/simulation/weather` | Set weather: `{ "weather": "sunny" }` | Yes |
+| `POST` | `/api/simulation/fault` | Trigger fault: `{ "panelId": 1, "faultType": "offline" }` | Yes |
 
-**WebSocket** (`ws://localhost:3001`): Streams `telemetry_update` events every 2 seconds containing panels, summary, and alerts.
+**WebSocket** (`ws://localhost:3001?token=<JWT_TOKEN>`): Secure stream broadcasting `telemetry_update` events every 2 seconds.
 
 ---
 
 ## 🎨 Design
 
-- **Dark glassmorphism** theme with `backdrop-filter` blur effects
-- **Neon glow accents** — green (active), orange (warning), red (critical)
+- **Vibrant dark glassmorphism** theme with `backdrop-filter` blur effects
+- **Dynamic neon glows** — active green (`#00e87b`), warning orange (`#ff9f1c`), critical red (`#ff4757`), info blue (`#4d9fff`)
 - **Inter font** via Google Fonts
-- **Micro-animations** — pulse glows, slide-in alerts, hover transitions
-- **Responsive** — adapts from desktop to mobile layouts
+- **Micro-animations** — background shifts, hover depth transitions, real-time alert toast entries
+- **Mobile First / Responsive** — custom breakpoints scaling layout down to 360px portrait devices
 
 ---
 
@@ -178,7 +176,7 @@ solar-panel-monitoring-system/
 | Layer | Technology |
 |-------|-----------|
 | Frontend | React 18, Vite 6, Chart.js 4, Lucide React, Vanilla CSS |
-| Backend | Node.js, Express 4, ws (WebSocket) |
+| Backend | Node.js, Express 4, jsonwebtoken, bcryptjs, ws (WebSocket) |
 | Database | SQLite 3 (WAL mode) |
 | Simulator | Node.js (standalone process) |
 
