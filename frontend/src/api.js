@@ -120,6 +120,34 @@ export async function triggerFault(panelId, faultType) {
   return res.json();
 }
 
+export async function fetchForecast() {
+  const res = await fetch(`${API_BASE}/metrics/forecast`, { headers: getAuthHeaders() });
+  if (res.status === 401) throw new Error('UNAUTHORIZED');
+  if (!res.ok) throw new Error('Failed to fetch forecast');
+  return res.json();
+}
+
+export async function fetchSettings() {
+  const res = await fetch(`${API_BASE}/settings`, { headers: getAuthHeaders() });
+  if (res.status === 401) throw new Error('UNAUTHORIZED');
+  if (!res.ok) throw new Error('Failed to fetch settings');
+  return res.json();
+}
+
+export async function updateSettings(settings) {
+  const res = await fetch(`${API_BASE}/settings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify(settings),
+  });
+  if (res.status === 401) throw new Error('UNAUTHORIZED');
+  if (!res.ok) {
+    const data = await res.json();
+    throw new Error(data.error || 'Failed to update settings');
+  }
+  return res.json();
+}
+
 export function createWebSocket(onMessage) {
   let ws = null;
   let reconnectTimer = null;

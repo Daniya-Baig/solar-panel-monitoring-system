@@ -262,6 +262,68 @@ app.get('/api/alerts', async (req, res) => {
   }
 });
 
+// GET /api/metrics/forecast — 24h power generation forecast
+app.get('/api/metrics/forecast', async (req, res) => {
+  try {
+    const row = await dbGet("SELECT value FROM settings WHERE key = 'weather_forecast'");
+    if (!row || !row.value) {
+      return res.json({ hours: [], predictedYieldKwh: 0, generatedAt: null });
+    }
+    const forecast = JSON.parse(row.value);
+    res.json(forecast);
+  } catch (err) {
+    console.error('GET /api/metrics/forecast error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── Settings API ───────────────────────────────────────────────────────────────
+app.use('/api/settings', authMiddleware);
+
+// GET /api/settings — get all custom thresholds
+app.get('/api/settings', async (req, res) => {
+  try {
+    const overheat = await dbGet("SELECT value FROM settings WHERE key = 'overheat_threshold'");
+    const efficiency = await dbGet("SELECT value FROM settings WHERE key = 'efficiency_threshold'");
+    res.json({
+      overheat_threshold: overheat?.value ? parseFloat(overheat.value) : 70,
+      efficiency_threshold: efficiency?.value ? parseFloat(efficiency.value) : 35,
+    });
+  } catch (err) {
+    console.error('GET /api/settings error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/settings — update threshold settings
+app.post('/api/settings', async (req, res) => {
+  try {
+    const { overheat_threshold, efficiency_threshold } = req.body;
+
+    if (overheat_threshold !== undefined) {
+      const val = parseFloat(overheat_threshold);
+      if (isNaN(val) || val < 30 || val > 120) {
+        return res.status(400).json({ error: 'Overheat threshold must be between 30°C and 120°C' });
+      }
+      await dbRun("INSERT OR REPLACE INTO settings (key, value) VALUES ('overheat_threshold', ?)", [val.toString()]);
+    }
+
+    if (efficiency_threshold !== undefined) {
+      const val = parseFloat(efficiency_threshold);
+      if (isNaN(val) || val < 5 || val > 90) {
+        return res.status(400).json({ error: 'Efficiency threshold must be between 5% and 90%' });
+      }
+      await dbRun("INSERT OR REPLACE INTO settings (key, value) VALUES ('efficiency_threshold', ?)", [val.toString()]);
+    }
+
+    console.log(`⚙️ Settings updated — overheat: ${overheat_threshold}°C, efficiency: ${efficiency_threshold}%`);
+    res.json({ success: true });
+  } catch (err) {
+    console.error('POST /api/settings error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/simulation/weather — change weather condition
 app.post('/api/simulation/weather', async (req, res) => {
   try {

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { triggerFault } from '../api.js';
+import React, { useState, useEffect } from 'react';
+import { triggerFault, fetchSettings, updateSettings } from '../api.js';
+import { Settings, Save, Check, AlertTriangle } from 'lucide-react';
 
 const faultTypes = [
   { id: 'offline', label: 'Disconnect (Offline)' },
@@ -10,6 +11,26 @@ const faultTypes = [
 export default function ControlPanel({ panels, currentWeather }) {
   const [selectedPanel, setSelectedPanel] = useState('');
   const [selectedFault, setSelectedFault] = useState('offline');
+
+  // Threshold settings
+  const [overheatThreshold, setOverheatThreshold] = useState(70);
+  const [efficiencyThreshold, setEfficiencyThreshold] = useState(35);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
+
+  useEffect(() => {
+    async function loadSettings() {
+      try {
+        const data = await fetchSettings();
+        setOverheatThreshold(data.overheat_threshold);
+        setEfficiencyThreshold(data.efficiency_threshold);
+      } catch (err) {
+        console.error('Failed to load settings:', err);
+      }
+    }
+    loadSettings();
+  }, []);
 
   const handleTriggerFault = async () => {
     if (!selectedPanel) return;
@@ -26,6 +47,24 @@ export default function ControlPanel({ panels, currentWeather }) {
       await triggerFault(parseInt(selectedPanel), 'active');
     } catch (err) {
       console.error('Failed to restore panel:', err);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    setSettingsSaving(true);
+    setSettingsError('');
+    setSettingsSaved(false);
+    try {
+      await updateSettings({
+        overheat_threshold: overheatThreshold,
+        efficiency_threshold: efficiencyThreshold,
+      });
+      setSettingsSaved(true);
+      setTimeout(() => setSettingsSaved(false), 3000);
+    } catch (err) {
+      setSettingsError(err.message);
+    } finally {
+      setSettingsSaving(false);
     }
   };
 
@@ -83,6 +122,65 @@ export default function ControlPanel({ panels, currentWeather }) {
               Restore
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Threshold Settings */}
+      <div className="control-panel__section" style={{ marginTop: '20px' }}>
+        <div className="control-panel__label">
+          <Settings size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+          Alert Thresholds
+        </div>
+        <div className="threshold-controls">
+          <div className="threshold-row">
+            <label className="threshold-label">
+              <AlertTriangle size={12} color="var(--accent-red)" />
+              Overheat Limit (°C)
+            </label>
+            <input
+              type="number"
+              className="threshold-input"
+              value={overheatThreshold}
+              onChange={(e) => setOverheatThreshold(parseFloat(e.target.value) || 0)}
+              min={30}
+              max={120}
+              step={1}
+              id="overheat-threshold-input"
+            />
+          </div>
+          <div className="threshold-row">
+            <label className="threshold-label">
+              <AlertTriangle size={12} color="var(--accent-orange)" />
+              Min Efficiency (%)
+            </label>
+            <input
+              type="number"
+              className="threshold-input"
+              value={efficiencyThreshold}
+              onChange={(e) => setEfficiencyThreshold(parseFloat(e.target.value) || 0)}
+              min={5}
+              max={90}
+              step={1}
+              id="efficiency-threshold-input"
+            />
+          </div>
+          <button
+            className="fault-btn fault-btn--save"
+            onClick={handleSaveSettings}
+            disabled={settingsSaving}
+            id="save-settings-btn"
+          >
+            {settingsSaving ? 'Saving...' : settingsSaved ? (
+              <><Check size={14} /> Saved</>
+            ) : (
+              <><Save size={14} /> Save Thresholds</>
+            )}
+          </button>
+          {settingsError && (
+            <div style={{ color: 'var(--accent-red)', fontSize: '0.75rem', marginTop: '6px' }}>
+              {settingsError}
+            </div>
+          )}
         </div>
       </div>
     </div>

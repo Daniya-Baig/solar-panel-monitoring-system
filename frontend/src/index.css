@@ -1585,3 +1585,115 @@ body::before {
     transform: translateX(0) translateY(0);
   }
 }
+
+/* ─── Threshold Controls & Settings ────────────────────────────────────── */
+.threshold-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.threshold-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.threshold-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.threshold-input {
+  width: 70px;
+  padding: 6px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  font-size: 0.8rem;
+  text-align: right;
+  outline: none;
+  transition: all var(--transition-fast);
+}
+
+.threshold-input:focus {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 8px rgba(0, 212, 255, 0.2);
+}
+
+.fault-btn--save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--accent-blue-dim);
+  border-color: rgba(77, 159, 255, 0.3);
+  color: var(--accent-blue);
+  width: 100%;
+}
+
+.fault-btn--save:hover {
+  background: rgba(77, 159, 255, 0.15);
+  border-color: var(--accent-blue);
+}
+
+/* ─── Chart Tabs & Actions ──────────────────────────────────────────────── */
+.chart-tabs {
+  display: flex;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  padding: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.chart-tab {
+  padding: 4px 10px;
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--radius-sm) - 2px);
+  color: var(--text-muted);
+  font-family: var(--font-family);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.chart-tab:hover {
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.chart-tab--active {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.export-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: rgba(0, 232, 123, 0.1);
+  border: 1px solid rgba(0, 232, 123, 0.2);
+  border-radius: var(--radius-sm);
+  color: var(--accent-green);
+  font-family: var(--font-family);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.export-btn:hover {
+  background: rgba(0, 232, 123, 0.2);
+  border-color: var(--accent-green);
+  box-shadow: 0 0 10px rgba(0, 232, 123, 0.15);
+}
+

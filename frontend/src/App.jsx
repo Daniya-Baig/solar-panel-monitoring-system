@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Sun, Zap, LayoutGrid, BarChart3, Bell, Settings, Activity, LogOut } from 'lucide-react';
+import { Sun, Zap, LayoutGrid, BarChart3, Bell, Settings, Activity, LogOut, Download, TrendingUp } from 'lucide-react';
 import MetricCard from './components/MetricCard.jsx';
 import SolarGrid from './components/SolarGrid.jsx';
-import { PowerChart, PanelDetailChart } from './components/TelemetryCharts.jsx';
+import { PowerChart, PanelDetailChart, ForecastChart } from './components/TelemetryCharts.jsx';
 import AlertConsole from './components/AlertConsole.jsx';
 import ControlPanel from './components/ControlPanel.jsx';
 import Login from './components/Login.jsx';
@@ -12,6 +12,7 @@ import {
   fetchHistorical,
   fetchAlerts,
   fetchPanelHistory,
+  fetchForecast,
   createWebSocket,
   verifyToken,
   logout,
@@ -47,6 +48,8 @@ export default function App() {
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
+  const [forecast, setForecast] = useState(null);
+  const [chartTab, setChartTab] = useState('live');
 
   const wsRef = useRef(null);
   const knownAlertIdsRef = useRef(new Set());
@@ -185,6 +188,43 @@ export default function App() {
       clearInterval(interval);
     };
   }, [selectedPanelId, isAuthenticated]);
+
+  // ─── Fetch forecast data ────────────────────────────────────────────────
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    async function loadForecast() {
+      try {
+        const data = await fetchForecast();
+        setForecast(data);
+      } catch (err) {
+        console.error('Forecast load failed:', err);
+      }
+    }
+    loadForecast();
+    const interval = setInterval(loadForecast, 60000);
+    return () => clearInterval(interval);
+  }, [isAuthenticated]);
+
+  // ─── CSV Export ─────────────────────────────────────────────────────────
+  const exportCSV = useCallback(() => {
+    const rows = [['Timestamp', 'Total Power (W)', 'Avg Irradiance (W/m²)', 'Avg Temp (°C)']];
+    historical.forEach((d) => {
+      rows.push([
+        d.timestamp,
+        (parseFloat(d.total_power) || 0).toFixed(2),
+        (parseFloat(d.avg_irradiance) || 0).toFixed(2),
+        (parseFloat(d.avg_temp) || 0).toFixed(1),
+      ]);
+    });
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `solar_telemetry_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [historical]);
 
   const handleLoginSuccess = (user) => {
     setCurrentUser(user);
@@ -392,6 +432,13 @@ export default function App() {
           icon="alerts"
           color={summary?.activeAlerts > 0 ? 'red' : 'orange'}
         />
+        <MetricCard
+          label="Predicted Yield"
+          value={forecast?.predictedYieldKwh?.toFixed(1) || '—'}
+          unit="kWh"
+          icon="yield"
+          color="purple"
+        />
       </div>
 
       {/* ─── Main Content ───────────────────────────────────────────── */}
@@ -410,13 +457,44 @@ export default function App() {
             />
           </div>
 
-          {/* Power Generation Chart */}
+          {/* Power Generation Chart + Forecast (Tabbed) */}
           <div className="glass-card">
-            <div className="section-title">
-              <BarChart3 size={18} />
-              Power Generation
+            <div className="section-title" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {chartTab === 'live' ? <BarChart3 size={18} /> : <TrendingUp size={18} />}
+                {chartTab === 'live' ? 'Power Generation' : '24h Production Forecast'}
+              </div>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <div className="chart-tabs">
+                  <button
+                    className={`chart-tab ${chartTab === 'live' ? 'chart-tab--active' : ''}`}
+                    onClick={() => setChartTab('live')}
+                  >
+                    Live
+                  </button>
+                  <button
+                    className={`chart-tab ${chartTab === 'forecast' ? 'chart-tab--active' : ''}`}
+                    onClick={() => setChartTab('forecast')}
+                  >
+                    Forecast
+                  </button>
+                </div>
+                <button
+                  className="export-btn"
+                  onClick={exportCSV}
+                  title="Export telemetry as CSV"
+                  id="export-csv-btn"
+                >
+                  <Download size={14} />
+                  CSV
+                </button>
+              </div>
             </div>
-            <PowerChart historicalData={historical} />
+            {chartTab === 'live' ? (
+              <PowerChart historicalData={historical} />
+            ) : (
+              <ForecastChart forecastData={forecast} />
+            )}
           </div>
         </div>
 

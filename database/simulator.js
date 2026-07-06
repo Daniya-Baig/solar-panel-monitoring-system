@@ -79,15 +79,87 @@ async function fetchLiveWeather() {
   }
 }
 
-// Initial fetch and interval (every 10 min)
+// ─── 24h Power Forecast ─────────────────────────────────────────────────────
+async function fetchForecast() {
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&hourly=temperature_2m,cloud_cover&forecast_days=2&timezone=auto`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && data.hourly) {
+      // Get total system capacity from DB
+      const capacityRow = await dbGet('SELECT SUM(capacity_w) as total FROM panels WHERE status != "offline"');
+      const totalCapacity = capacityRow?.total || 3600; // fallback
+
+      // Build 24h forecast starting from next hour
+      const now = new Date();
+      const currentHourIndex = data.hourly.time.findIndex(t => new Date(t) > now);
+      const startIdx = Math.max(0, currentHourIndex);
+      const forecastHours = [];
+
+      for (let i = startIdx; i < Math.min(startIdx + 24, data.hourly.time.length); i++) {
+        const time = data.hourly.time[i];
+        const temp = data.hourly.temperature_2m[i];
+        const cloud = data.hourly.cloud_cover[i];
+        const hour = parseInt(time.split('T')[1].split(':')[0]);
+
+        // Compute predicted power using same sine model
+        let predictedPower = 0;
+        if (hour >= 6 && hour <= 18) {
+          const angle = Math.PI * (hour - 6) / 12;
+          const irradiance = 1000 * Math.sin(angle);
+          const cloudFactor = 1.0 - (cloud / 100.0) * 0.8;
+          const tempDiff = Math.max(0, temp - 25.0);
+          const tempLoss = 1.0 - (tempDiff * 0.004);
+          predictedPower = totalCapacity * (irradiance / 1000) * cloudFactor * tempLoss;
+        }
+
+        forecastHours.push({
+          time,
+          hour,
+          temp: Math.round(temp * 10) / 10,
+          cloud: Math.round(cloud),
+          predictedPowerW: Math.round(Math.max(0, predictedPower)),
+        });
+      }
+
+      // Calculate predicted daily yield (kWh)
+      const predictedYieldKwh = forecastHours.reduce((sum, h) => sum + h.predictedPowerW / 1000, 0);
+
+      const forecast = {
+        hours: forecastHours,
+        predictedYieldKwh: Math.round(predictedYieldKwh * 100) / 100,
+        generatedAt: new Date().toISOString(),
+      };
+
+      await dbRun('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['weather_forecast', JSON.stringify(forecast)]);
+      console.log(`[Forecast] 24h prediction saved — ${forecastHours.length} hours, predicted yield: ${forecast.predictedYieldKwh} kWh`);
+    }
+  } catch (error) {
+    console.error('Failed to fetch forecast:', error.message);
+  }
+}
+
+// Initial fetch and interval (every 10 min for weather, every 30 min for forecast)
 fetchLiveWeather();
+fetchForecast();
 setInterval(fetchLiveWeather, 10 * 60 * 1000);
+setInterval(fetchForecast, 30 * 60 * 1000);
 
 async function runSimulatorTick() {
   try {
-    const now = new Date();
-    const currentHour = now.getHours() + (now.getMinutes() / 60) + (now.getSeconds() / 3600);
+    const targetTime = new Date(new Date().toLocaleString("en-US", {timeZone: "America/Los_Angeles"}));
+    const currentHour = targetTime.getHours() + (targetTime.getMinutes() / 60) + (targetTime.getSeconds() / 3600);
     const isNightTime = currentLiveWeather.isDay === 0;
+
+    // Read configurable thresholds from DB (with defaults)
+    let overheatThreshold = 70.0;
+    let efficiencyThreshold = 0.35;
+    try {
+      const overheatSetting = await dbGet("SELECT value FROM settings WHERE key = 'overheat_threshold'");
+      if (overheatSetting?.value) overheatThreshold = parseFloat(overheatSetting.value);
+      const effSetting = await dbGet("SELECT value FROM settings WHERE key = 'efficiency_threshold'");
+      if (effSetting?.value) efficiencyThreshold = parseFloat(effSetting.value) / 100; // stored as percentage
+    } catch (e) { /* use defaults */ }
 
     // Fetch all panels
     const panels = await dbAll('SELECT * FROM panels');
@@ -186,8 +258,8 @@ async function runSimulatorTick() {
           powerW = voltageV * currentA;
         }
 
-        // Trigger overheat if temp gets dangerously high (e.g. ambient is very hot, or fault)
-        if (tempC > 70.0) {
+        // Trigger overheat if temp gets dangerously high
+        if (tempC > overheatThreshold) {
           status = 'warning';
           await dbRun('UPDATE panels SET status = "warning" WHERE id = ?', [panel.id]);
           await dbRun('INSERT INTO alerts (panel_id, severity, type, message, timestamp, resolved) VALUES (?, ?, ?, ?, ?, 0)', [

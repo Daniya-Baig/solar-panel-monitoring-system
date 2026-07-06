@@ -217,3 +217,96 @@ export function PanelDetailChart({ panelHistory, panelName }) {
     </div>
   );
 }
+
+export function ForecastChart({ forecastData }) {
+  if (!forecastData || !forecastData.hours || forecastData.hours.length === 0) {
+    return (
+      <div className="chart-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)', backgroundColor: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: '2rem', marginBottom: '8px', opacity: 0.8 }}>🔮</div>
+          <div style={{ fontWeight: 500 }}>Loading forecast...</div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>Fetching 24h weather prediction</div>
+        </div>
+      </div>
+    );
+  }
+
+  const labels = forecastData.hours.map((h) => {
+    const d = new Date(h.time);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  });
+
+  const data = {
+    labels,
+    datasets: [
+      {
+        label: 'Predicted Power (W)',
+        data: forecastData.hours.map((h) => h.predictedPowerW),
+        borderColor: '#bf5af2',
+        backgroundColor: 'rgba(191, 90, 242, 0.12)',
+        borderWidth: 2.5,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 2,
+        pointBackgroundColor: '#bf5af2',
+        pointHoverRadius: 5,
+        pointHoverBorderWidth: 2,
+        pointHoverBorderColor: '#bf5af2',
+        pointHoverBackgroundColor: '#060b18',
+      },
+      {
+        label: 'Cloud Cover (%)',
+        data: forecastData.hours.map((h) => h.cloud),
+        borderColor: '#4d9fff',
+        backgroundColor: 'rgba(77, 159, 255, 0.05)',
+        borderWidth: 1.5,
+        fill: false,
+        tension: 0.3,
+        pointRadius: 0,
+        borderDash: [4, 4],
+        yAxisID: 'y1',
+      },
+    ],
+  };
+
+  const options = {
+    ...chartDefaults,
+    scales: {
+      ...chartDefaults.scales,
+      y: {
+        ...chartDefaults.scales.y,
+        position: 'left',
+        title: {
+          display: true,
+          text: 'Watts',
+          color: '#bf5af2',
+          font: { family: 'Inter', size: 10 },
+        },
+      },
+      y1: {
+        grid: { drawOnChartArea: false, drawBorder: false },
+        ticks: {
+          color: '#4d9fff',
+          font: { family: 'Inter', size: 10 },
+          padding: 8,
+        },
+        border: { display: false },
+        position: 'right',
+        min: 0,
+        max: 100,
+        title: {
+          display: true,
+          text: 'Cloud %',
+          color: '#4d9fff',
+          font: { family: 'Inter', size: 10 },
+        },
+      },
+    },
+  };
+
+  return (
+    <div className="chart-container" id="forecast-chart">
+      <Line data={data} options={options} />
+    </div>
+  );
+}
